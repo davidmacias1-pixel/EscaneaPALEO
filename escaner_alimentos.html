@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10251d">
+<title>¿Es válido? · Escáner de alimentos</title>
+<style>
+:root{color-scheme:light;--bg:#f4f6f3;--card:#fff;--ink:#17231d;--muted:#66736b;--green:#167348;--red:#b42318;--amber:#9a6700;--line:#e1e8e2}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+header{background:#10251d;color:white;padding:28px 20px 24px;border-radius:0 0 24px 24px}
+header .eyebrow{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:700}
+h1{font-size:29px;line-height:1.1;margin:8px 0}header p{margin:8px 0 0;color:#d4e4da;font-size:14px}
+main{max-width:680px;margin:0 auto;padding:18px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:17px;margin:0 0 14px;box-shadow:0 3px 12px #17231d0a}
+h2{font-size:17px;margin:0 0 12px}
+button,input{font:inherit}button{border:0;border-radius:13px;padding:14px 16px;font-weight:700;cursor:pointer}
+.primary{background:#167348;color:white;width:100%}.secondary{background:#edf3ee;color:#17452f}.danger{background:#fff0ee;color:#a32118}
+.row{display:flex;gap:9px;align-items:center}.row>*{min-width:0}.row input{flex:1}
+input[type=text]{width:100%;border:1px solid #cbd6ce;border-radius:12px;padding:13px;background:#fff;color:var(--ink);font-size:16px}
+.small{font-size:12px;color:var(--muted)}.muted{color:var(--muted)}
+#videoWrap{display:none;margin-top:12px;background:#101b15;border-radius:14px;overflow:hidden;position:relative}
+video{width:100%;display:block;max-height:340px;object-fit:cover}
+#scanLine{position:absolute;left:8%;right:8%;top:50%;height:2px;background:#6be39d;box-shadow:0 0 12px #6be39d}
+#status{font-size:13px;color:var(--muted);margin:10px 0 0}
+.result{display:none}.verdict{font-size:24px;font-weight:850;letter-spacing:.02em;margin:4px 0 8px}
+.verdict.apto{color:var(--green)}.verdict.no{color:var(--red)}.verdict.duda{color:var(--amber)}
+.product{display:flex;gap:13px;align-items:center}.product img{width:76px;height:76px;object-fit:contain;border-radius:10px;background:#f5f6f4}
+.metrics{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:12px}
+.metric{background:#f5f7f5;border-radius:11px;padding:10px}.metric b{display:block;font-size:18px}.metric span{font-size:12px;color:var(--muted)}
+ul{padding-left:20px;margin:8px 0}.pill{display:inline-block;background:#edf3ee;border-radius:999px;padding:4px 9px;font-size:12px;margin:3px 4px 0 0}
+details summary{font-weight:700;cursor:pointer}details{margin-top:12px}
+footer{text-align:center;color:var(--muted);font-size:11px;padding:10px 20px 30px}
+#history{display:flex;flex-direction:column;gap:8px}.historyItem{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:7px 0;font-size:13px}
+@media(min-width:560px){header{padding-left:max(20px,calc((100vw - 640px)/2));padding-right:max(20px,calc((100vw - 640px)/2))}}
+</style>
+</head>
+<body>
+<header>
+ <div class="eyebrow">Tu asistente de compra</div>
+ <h1>¿Este alimento es válido?</h1>
+ <p>Escanea el código de barras y comprueba si encaja con una alimentación saludable y flexible.</p>
+</header>
+<main>
+ <section class="card">
+  <h2>1. Escanea un producto</h2>
+  <button class="primary" id="start">▦ Abrir cámara y escanear</button>
+  <div id="videoWrap"><video id="video" playsinline muted></video><div id="scanLine"></div></div>
+  <div class="row" style="margin-top:12px">
+   <input id="barcode" type="text" inputmode="numeric" autocomplete="off" placeholder="O introduce el código de barras">
+   <button class="secondary" id="search">Buscar</button>
+  </div>
+  <p id="status">La cámara requiere permiso y una conexión segura (HTTPS). Si no funciona, introduce el número del código de barras.</p>
+ </section>
+
+ <section class="card result" id="result">
+  <div class="product">
+   <img id="photo" alt="" style="display:none">
+   <div><div class="small" id="brand"></div><h2 id="name" style="margin:3px 0"></h2><div class="small" id="quantity"></div></div>
+  </div>
+  <div id="verdict" class="verdict"></div>
+  <div id="summary"></div>
+  <div id="reasons"></div>
+  <div class="metrics" id="metrics"></div>
+  <details><summary>Ver ingredientes y datos del producto</summary><p id="ingredients" class="small"></p><p id="dataQuality" class="small"></p></details>
+ </section>
+
+ <section class="card">
+  <h2>¿Qué criterio utiliza?</h2>
+  <div class="pill">Alimentos frescos</div><div class="pill">Procesados sencillos</div><div class="pill">Sin azúcar añadido excesivo</div><div class="pill">Prioridad a fibra y proteína</div>
+  <p class="small">APTO: alimento natural o procesado sencillo con composición razonable. DUDOSO: faltan datos o hay señales que conviene revisar. NO APTO: ultraprocesado (NOVA 4) o composición claramente poco recomendable.</p>
+  <p class="small">No se penaliza automáticamente un aditivo aislado, ni se considera que un producto sea saludable solo por tener buen Nutri-Score.</p>
+ </section>
+
+ <section class="card">
+  <h2>Últimos escaneos</h2>
+  <div id="history" class="small">Todavía no has escaneado productos.</div>
+ </section>
+</main>
+<footer>Datos de Open Food Facts · Base colaborativa. Verifica siempre la etiqueta: puede haber datos incompletos o desactualizados.</footer>
+
+<script src="https://unpkg.com/@zxing/browser@0.1.5/umd/index.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let reader=null, controls=null;
+const status=(s)=>$('status').textContent=s;
+$('start').addEventListener('click', async()=>{
+  if(!window.ZXingBrowser){status('No se ha podido cargar el lector. Introduce el código manualmente.');return;}
+  try{
+    $('videoWrap').style.display='block';
+    status('Solicitando acceso a la cámara…');
+    reader=new ZXingBrowser.BrowserMultiFormatReader();
+    controls=await reader.decodeFromVideoDevice(undefined,'video',(result,err)=>{
+      if(result){const code=result.getText();$('barcode').value=code;stopCamera();lookup(code);}
+    });
+    status('Apunta la cámara al código de barras. Mantén el producto quieto.');
+    $('start').textContent='Cámara activa · Escaneando';
+  }catch(e){status('No se pudo abrir la cámara. Comprueba los permisos o introduce el código manualmente.');$('videoWrap').style.display='none';}
+});
+function stopCamera(){try{if(controls)controls.stop();}catch(e){}controls=null;$('videoWrap').style.display='none';$('start').textContent='▦ Abrir cámara y escanear';}
+$('search').addEventListener('click',()=>lookup($('barcode').value.trim()));
+$('barcode').addEventListener('keydown',e=>{if(e.key==='Enter')lookup($('barcode').value.trim());});
+function n(v){const x=Number(v);return Number.isFinite(x)?x:null}
+function fmt(v){return v===null?'—':(Math.round(v*10)/10).toString().replace('.',',')}
+function classify(p){
+ const ing=(p.ingredients_text||'').toLowerCase();
+ const nova=n(p.nova_group);
+ const sugar=n(p.nutriments?.['sugars_100g']);
+ const sat=n(p.nutriments?.['saturated-fat_100g']);
+ const salt=n(p.nutriments?.['salt_100g']);
+ const fiber=n(p.nutriments?.['fiber_100g']);
+ const protein=n(p.nutriments?.['proteins_100g']);
+ const hasIngredients=!!ing.trim();
+ const addedSugar=/(az[uú]car|jarabe|sirope|glucosa|fructosa|dextrosa|maltodextrina|melaza|miel)\b/.test(ing);
+ const warnings=[];
+ if(!hasIngredients)warnings.push('La base de datos no contiene una lista completa de ingredientes.');
+ if(nova===4)return {level:'no',label:'NO APTO',summary:'Figura como ultraprocesado (NOVA 4). Para tu objetivo, es mejor reservarlo para ocasiones puntuales.',warnings};
+ if(nova===3)warnings.push('Es un alimento procesado (NOVA 3); revisa la frecuencia y el tamaño de la ración.');
+ if(addedSugar)warnings.push('La lista de ingredientes indica azúcares o siropes añadidos.');
+ if(sugar!==null&&sugar>=15)warnings.push('Tiene un contenido alto de azúcares totales (≥15 g/100 g).');
+ if(salt!==null&&salt>=1.5)warnings.push('Tiene un contenido alto de sal (≥1,5 g/100 g).');
+ if(sat!==null&&sat>=5)warnings.push('Tiene grasas saturadas elevadas (≥5 g/100 g).');
+ const severe=(addedSugar&&(sugar===null||sugar>=10))||(sugar!==null&&sugar>=25)||(salt!==null&&salt>=2.5)||(sat!==null&&sat>=10);
+ if(severe)return {level:'no',label:'NO APTO',summary:'La composición presenta señales importantes de baja calidad nutricional para el criterio elegido.',warnings};
+ if(!hasIngredients||nova===null|| (sugar===null&&salt===null&&sat===null))return {level:'duda',label:'DUDOSO',summary:'Faltan datos para emitir un veredicto fiable. Comprueba la etiqueta antes de decidir.',warnings};
+ if(nova===3||addedSugar||(sugar!==null&&sugar>=15)||(salt!==null&&salt>=1.5)||(sat!==null&&sat>=5))
+   return {level:'duda',label:'DUDOSO',summary:'Puede encajar ocasionalmente, pero hay aspectos de su composición que conviene valorar.',warnings};
+ if(fiber!==null&&fiber>=3)warnings.push('Aporta fibra (≥3 g/100 g).');
+ if(protein!==null&&protein>=8)warnings.push('Tiene un aporte interesante de proteínas (≥8 g/100 g).');
+ return {level:'apto',label:'APTO',summary:'Su perfil conocido encaja razonablemente con una alimentación saludable y flexible.',warnings};
+}
+async function lookup(code){
+ if(!/^\d{8,14}$/.test(code)){status('Introduce un código de barras válido (entre 8 y 14 dígitos).');return;}
+ $('result').style.display='none';status('Consultando la base de datos…');
+ try{
+  const fields='product_name,brands,quantity,ingredients_text,nutriments,nova_group,nutriscore_grade,image_url,additives_n';
+  const url=`https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${fields}`;
+  const r=await fetch(url,{headers:{'Accept':'application/json'}});
+  if(!r.ok)throw new Error('HTTP '+r.status);
+  const data=await r.json();
+  if(data.status!==1||!data.product){status('Producto no encontrado. Prueba otro código o revisa que esté bien escrito.');return;}
+  const p=data.product, c=classify(p);
+  $('result').style.display='block';
+  $('name').textContent=p.product_name||'Producto sin nombre';
+  $('brand').textContent=p.brands||'Marca no indicada';
+  $('quantity').textContent=p.quantity||'';
+  if(p.image_url){$('photo').src=p.image_url;$('photo').style.display='block';}else $('photo').style.display='none';
+  $('verdict').textContent=c.label;$('verdict').className='verdict '+(c.level==='apto'?'apto':c.level==='no'?'no':'duda');
+  $('summary').textContent=c.summary;
+  $('reasons').innerHTML=c.warnings.length?'<ul>'+c.warnings.map(x=>'<li>'+escapeHtml(x)+'</li>').join('')+'</ul>':'<p class="small">No se han detectado alertas relevantes con los datos disponibles.</p>';
+  const nu=p.nutriments||{};
+  $('metrics').innerHTML=[
+   ['Azúcares',nu.sugars_100g,'g / 100 g'],['Sal',nu.salt_100g,'g / 100 g'],
+   ['Grasas saturadas',nu['saturated-fat_100g'],'g / 100 g'],['Fibra',nu.fiber_100g,'g / 100 g'],
+   ['Proteínas',nu.proteins_100g,'g / 100 g'],['NOVA',p.nova_group,'grupo']
+  ].map(([label,val,unit])=>`<div class="metric"><b>${val===undefined?'—':fmt(n(val))}</b><span>${label} · ${unit}</span></div>`).join('');
+  $('ingredients').textContent=p.ingredients_text||'No consta información de ingredientes.';
+  $('dataQuality').textContent='Nutri-Score: '+(p.nutriscore_grade||'sin datos')+' · Aditivos registrados: '+(p.additives_n??'sin datos')+'.';
+  const hist=JSON.parse(localStorage.getItem('foodscan-history')||'[]');
+  hist.unshift({name:p.product_name||code,label:c.label,level:c.level});
+  localStorage.setItem('foodscan-history',JSON.stringify(hist.slice(0,8)));
+  renderHistory();status('Análisis terminado. Comprueba la información de la etiqueta si hay datos incompletos.');
+ }catch(e){status('No se pudo consultar el producto. Comprueba tu conexión e inténtalo de nuevo.');}
+}
+function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+function renderHistory(){
+ const h=JSON.parse(localStorage.getItem('foodscan-history')||'[]');
+ $('history').innerHTML=h.length?h.map(x=>`<div class="historyItem"><span>${escapeHtml(x.name)}</span><b class="${x.level==='apto'?'verdict apto':x.level==='no'?'verdict no':'verdict duda'}" style="font-size:12px">${escapeHtml(x.label)}</b></div>`).join(''):'Todavía no has escaneado productos.';
+}
+renderHistory();
+</script>
+</body></html>
